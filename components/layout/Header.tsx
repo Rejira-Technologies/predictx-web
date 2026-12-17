@@ -21,7 +21,7 @@ const navigation = [
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const pathname = usePathname()
-  const { activePoolCount } = useProgress()
+  const { votingPollCount } = useProgress()
 
   return (
     <>
@@ -52,9 +52,9 @@ export function Header() {
 
                   {t(item.key)}
 
-                  {item.showBadge && activePoolCount > 0 && (
+                  {item.showBadge && votingPollCount > 0 && (
                     <span className="ml-2 text-xs bg-primary text-black px-1 rounded">
-                      {activePoolCount}
+                      {votingPollCount}
                     </span>
                   )}
 
@@ -117,9 +117,9 @@ export function Header() {
                 className="text-2xl py-4 min-h-[64px] flex items-center gap-2"
               >
                 {t(item.key)}
-                {item.showBadge && activePoolCount > 0 && (
+                {item.showBadge && votingPollCount > 0 && (
                   <span className="text-xs bg-primary text-black px-1.5 py-0.5 rounded font-bold">
-                    {activePoolCount}
+                    {votingPollCount}
                   </span>
                 )}
               </Link>

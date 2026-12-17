@@ -40,6 +40,8 @@ export interface ProgressState {
   stakeCount: number;
   voteCount: number;
   activePoolCount: number;
+  /** Polls currently open for community resolution voting (`status === "voting"`). */
+  votingPollCount: number;
 }
 
 export function useProgress(): ProgressState {
@@ -76,6 +78,8 @@ export function useProgress(): ProgressState {
       (p) => p.status === "active" || p.status === "voting",
     ).length;
 
+    const votingPollCount = polls.filter((p) => p.status === "voting").length;
+
     return {
       xp,
       rank,
@@ -85,6 +89,7 @@ export function useProgress(): ProgressState {
       stakeCount,
       voteCount,
       activePoolCount,
+      votingPollCount,
     };
   }, [walletStakes, userVotes, polls]);
 }
