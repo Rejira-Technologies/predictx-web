@@ -5,7 +5,7 @@ import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Shield, Activity, Users, Trophy, type LucideIcon } from "lucide-react";
 import { GlowCard } from "@/components/shared/glow-card";
 import { GlowIcon } from "@/components/shared/glow-icon";
-import { AnimatedCounter } from "@/components/shared/animated-counter";
+import { AnimatedCounter, formatValue } from "@/components/shared/animated-counter";
 import { useMockData } from "@/hooks/use-mock-data";
 
 // ── Stat Card ─────────────────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ function StatCard({
                 />
               ) : (
                 <span className="font-mono">
-                  {prefix}0{suffix}
+                  {prefix}{formatValue(value, format)}{suffix}
                 </span>
               )}
             </div>
@@ -111,13 +111,16 @@ function StatCard({
 // ── Section Header ─────────────────────────────────────────────────────────────
 
 function SectionHeader({ animate }: { animate: boolean }) {
+  const shouldReduceMotion = useReducedMotion();
+  const yOffset = shouldReduceMotion ? 0 : -16;
+  const duration = shouldReduceMotion ? 0 : 0.5;
   return (
     <div className="text-center mb-12 space-y-3">
       <motion.h2
         className="font-display text-3xl md:text-4xl font-black uppercase tracking-wider text-foreground text-glow-cyan"
-        initial={{ opacity: 0, y: -16 }}
-        animate={animate ? { opacity: 1, y: 0 } : { opacity: 0, y: -16 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
+        initial={{ opacity: 0, y: yOffset }}
+        animate={animate ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
+        transition={{ duration, ease: "easeOut" }}
       >
         By The Numbers
       </motion.h2>
@@ -125,7 +128,7 @@ function SectionHeader({ animate }: { animate: boolean }) {
         className="text-muted-foreground text-sm uppercase tracking-widest font-body"
         initial={{ opacity: 0 }}
         animate={animate ? { opacity: 1 } : { opacity: 0 }}
-        transition={{ duration: 0.5, delay: 0.15 }}
+        transition={{ duration, delay: shouldReduceMotion ? 0 : 0.15 }}
       >
         Real-time platform activity
       </motion.p>
@@ -133,7 +136,7 @@ function SectionHeader({ animate }: { animate: boolean }) {
         className="flex items-center justify-center gap-4 pt-1"
         initial={{ opacity: 0 }}
         animate={animate ? { opacity: 1 } : { opacity: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
+        transition={{ duration, delay: shouldReduceMotion ? 0 : 0.2 }}
       >
         <div className="h-px w-24 bg-gradient-to-r from-transparent to-primary/50" />
         <div className="w-2 h-2 rounded-full bg-primary glow-cyan" />
@@ -156,7 +159,7 @@ export function HomePlatformStats() {
 
   const shouldAnimate = hasAnimated;
 
-  const { platformStats } = useMockData();
+  const platformStats = useMockData((s) => s.platformStats);
 
   const stats = [
     {

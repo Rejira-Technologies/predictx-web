@@ -86,11 +86,12 @@ export function MatchCard({
 
     return (
         <Link href={`/match/${match.id}`} className={MATCH_LINK_FOCUS_CLASSES}>
-            <GlowCard
-                variant={isLive ? "success" : "default"}
-                className={`h-full flex flex-col transition-opacity duration-300 ${isCompleted ? "opacity-60 hover:opacity-100" : ""
-                    }`}
-            >
+            <motion.div className="h-full" {...motionProps}>
+                <GlowCard
+                    variant={isLive ? "success" : "default"}
+                    className={`h-full flex flex-col transition-opacity duration-300 ${isCompleted ? "opacity-90 [@media(hover:hover)]:opacity-75 [@media(hover:hover)]:hover:opacity-100" : ""
+                        }`}
+                >
                 {/* Header / Badges */}
                 <div className="flex items-start justify-between mb-6">
                     <div className="flex flex-col gap-2">
@@ -216,7 +217,8 @@ export function MatchCard({
                         ${totalPool.toLocaleString()}
                     </div>
                 </div>
-            </GlowCard>
+                </GlowCard>
+            </motion.div>
         </Link>
     );
 }

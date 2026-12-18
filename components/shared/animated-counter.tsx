@@ -13,7 +13,7 @@ interface AnimatedCounterProps {
   className?: string;
 }
 
-function formatValue(value: number, format: string): string {
+export function formatValue(value: number, format: string): string {
   switch (format) {
     case "currency":
       return value.toLocaleString("en-US", {

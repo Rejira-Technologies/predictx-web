@@ -408,8 +408,10 @@ export function CompletedPredictions() {
             <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
               Best Win
             </div>
-            <div className="font-display text-2xl font-black text-success">
-              {formatSignedCurrency(bestWin)}
+            <div
+              className={`font-display text-2xl font-black ${winCount > 0 ? "text-success" : "text-muted-foreground"}`}
+            >
+              {winCount > 0 ? formatSignedCurrency(bestWin) : "—"}
             </div>
           </div>
           <div className="bg-surface border border-border clip-corner p-4">

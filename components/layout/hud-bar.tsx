@@ -1,9 +1,9 @@
 "use client";
 
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Zap, Activity, Star } from "lucide-react";
+import { Zap, Activity, Star, AlertTriangle } from "lucide-react";
 import { useProgress } from "@/hooks/use-progress";
-import { useWallet } from "@/hooks/use-wallet";
+import { useWallet, type BalanceStatus } from "@/hooks/use-wallet";
 import { formatXLM } from "@/lib/calculations";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 export function HudBar() {
   const { xp, rank, nextRank, progressPercent, xpToNextRank, activePoolCount } =
     useProgress();
-  const { isConnected, balance } = useWallet();
+  const { isConnected, balance, balanceStatus, balanceError } = useWallet();
 
   if (!isConnected) return null;
 
@@ -54,7 +54,11 @@ export function HudBar() {
         <ActivePollsPulse count={activePoolCount} />
 
         {/* Wallet balance */}
-        <WalletBalance balance={balance} />
+        <WalletBalance
+          balance={balance}
+          balanceStatus={balanceStatus}
+          balanceError={balanceError}
+        />
       </div>
 
       {/* ── Mobile HUD strip (above bottom nav) ────────────────────────── */}
@@ -254,9 +258,37 @@ function ActivePollsPulse({ count, compact }: ActivePollsPulseProps) {
 
 interface WalletBalanceProps {
   balance: number;
+  balanceStatus: BalanceStatus;
+  balanceError: string | null;
 }
 
-function WalletBalance({ balance }: WalletBalanceProps) {
+function WalletBalance({ balance, balanceStatus, balanceError }: WalletBalanceProps) {
+  if (balanceStatus === "loading" && balance === 0) {
+    return (
+      <div className="flex items-center gap-1.5 text-xs font-mono" aria-label="Loading wallet balance">
+        <span className="text-muted-foreground">BAL</span>
+        <span className="text-muted-foreground animate-pulse">…</span>
+      </div>
+    );
+  }
+
+  if (balanceStatus === "error") {
+    const errorMessage = balanceError || "Failed to refresh balance from Horizon";
+    return (
+      <div
+        className="flex items-center gap-1.5 text-xs font-mono text-amber-400"
+        role="status"
+        title={errorMessage}
+        aria-label={`Cached balance ${formatXLM(balance)}; ${errorMessage}`}
+      >
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="text-muted-foreground">BAL</span>
+        <span className="font-bold">{formatXLM(balance)}</span>
+        <span className="text-[10px] uppercase tracking-wider">(stale)</span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-1.5 text-xs font-mono">
       <span className="text-muted-foreground">BAL</span>
