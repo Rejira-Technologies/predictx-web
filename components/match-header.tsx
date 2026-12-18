@@ -11,6 +11,20 @@ interface MatchHeaderProps {
   matchId: string
 }
 
+interface PollLike {
+  participants?: number
+  yesPool: number
+  noPool: number
+  stakers?: ReadonlyArray<string>
+  wallets?: ReadonlyArray<string>
+}
+
+interface ParticipantMetric {
+  label: string
+  value: number
+  title: string
+}
+
 const usdCurrencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -21,6 +35,45 @@ const usdCurrencyFormatter = new Intl.NumberFormat("en-US", {
 function formatUsdPool(amount: number): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0
   return usdCurrencyFormatter.format(safeAmount)
+}
+
+function getParticipantMetric(polls: ReadonlyArray<PollLike>): ParticipantMetric {
+  const uniqueWallets = new Set<string>()
+  let hasWalletLists = false
+
+  for (const poll of polls) {
+    const entries = poll.stakers ?? poll.wallets
+    if (Array.isArray(entries) && entries.length > 0) {
+      hasWalletLists = true
+      for (const wallet of entries) {
+        const normalized = wallet.trim().toLowerCase()
+        if (normalized) {
+          uniqueWallets.add(normalized)
+        }
+      }
+    }
+  }
+
+  if (hasWalletLists) {
+    return {
+      label: "Unique Participants",
+      value: uniqueWallets.size,
+      title: "Distinct wallet addresses across all polls on this match",
+    }
+  }
+
+  const totalParticipations = polls.reduce((sum, poll) => {
+    const count = typeof poll.participants === "number" && Number.isFinite(poll.participants)
+      ? poll.participants
+      : 0
+    return sum + count
+  }, 0)
+
+  return {
+    label: "Poll Participations",
+    value: totalParticipations,
+    title: "Sum of per-poll participant counts (includes seeded baselines and repeat wallets)",
+  }
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -54,12 +107,25 @@ export function MatchHeader({ matchId }: MatchHeaderProps) {
   const getPolls = useMockData((state) => state.getPolls)
 
   const match = getMatch(matchId)
-  const polls = useMemo(() => getPolls(matchId), [getPolls, matchId])
+  const polls = useMemo(
+    () => getPolls(matchId) as ReadonlyArray<PollLike>,
+    [getPolls, matchId]
+  )
+
+  const totalPool = useMemo(
+    () =>
+      polls.reduce((sum, p) => {
+        const yes = Number.isFinite(p.yesPool) ? p.yesPool : 0
+        const no = Number.isFinite(p.noPool) ? p.noPool : 0
+        return sum + yes + no
+      }, 0),
+    [polls]
+  )
+
+  const participantMetric = useMemo(() => getParticipantMetric(polls), [polls])
 
   if (!match) return null
 
-  const totalPool = polls.reduce((sum, p) => sum + p.yesPool + p.noPool, 0)
-  const totalParticipants = polls.reduce((sum, p) => sum + p.participants, 0)
   const formattedTotalPool = formatUsdPool(totalPool)
 
   const isLive = match.status === "live"
@@ -185,11 +251,16 @@ export function MatchHeader({ matchId }: MatchHeaderProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 px-4 py-3 bg-surface rounded clip-corner border border-border">
+          <div
+            className="flex items-center gap-3 px-4 py-3 bg-surface rounded clip-corner border border-border"
+            title={participantMetric.title}
+          >
             <Users className="h-5 w-5 text-success" />
             <div>
-              <div className="text-xs text-muted-foreground">Total Participants</div>
-              <div className="font-bold text-success">{totalParticipants}</div>
+              <div className="text-xs text-muted-foreground">{participantMetric.label}</div>
+              <div className="font-bold text-success">
+                {participantMetric.value.toLocaleString()}
+              </div>
             </div>
           </div>
 
