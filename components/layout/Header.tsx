@@ -9,19 +9,12 @@ import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../ui/dialog"
 import { t } from "@/lib/i18n"
 import { useProgress } from "@/hooks/use-progress"
-
-const navigation = [
-  { name: "Home", key: "nav.home", href: "/" },
-  { name: "Dashboard", key: "nav.dashboard", href: "/dashboard" },
-  { name: "Voting", key: "nav.voting", href: "/voting", showBadge: true },
-  { name: "How It Works", key: "nav.howItWorks", href: "/how-it-works" },
-  { name: "Settings", key: "nav.settings", href: "/settings" },
-]
+import { NAV_ITEMS } from "@/lib/navigation"
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const pathname = usePathname()
-  const { activePoolCount } = useProgress()
+  const { votingPollCount } = useProgress()
 
   return (
     <>
@@ -38,7 +31,7 @@ export function Header() {
           {/* Desktop Nav */}
           <div className="hidden md:flex gap-8">
 
-            {navigation.map((item) => {
+            {NAV_ITEMS.map((item) => {
 
               const isActive = pathname === item.href
 
@@ -52,9 +45,9 @@ export function Header() {
 
                   {t(item.key)}
 
-                  {item.showBadge && activePoolCount > 0 && (
+                  {item.showBadge && votingPollCount > 0 && (
                     <span className="ml-2 text-xs bg-primary text-black px-1 rounded">
-                      {activePoolCount}
+                      {votingPollCount}
                     </span>
                   )}
 
@@ -108,7 +101,7 @@ export function Header() {
           </DialogClose>
 
           <nav aria-label="Mobile" className="flex flex-col items-center">
-            {navigation.map((item) => (
+            {NAV_ITEMS.map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
@@ -117,25 +110,11 @@ export function Header() {
                 className="text-2xl py-4 min-h-[64px] flex items-center gap-2"
               >
                 {t(item.key)}
-                {item.showBadge && activePoolCount > 0 && (
+                {item.showBadge && votingPollCount > 0 && (
                   <span className="text-xs bg-primary text-black px-1.5 py-0.5 rounded font-bold">
-                    {activePoolCount}
+                    {votingPollCount}
                   </span>
                 )}
-              </Link>
-            ))}
-          </nav>
-
-          <nav aria-label="Mobile" className="flex flex-col items-center">
-            {navigation.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={pathname === item.href ? "page" : undefined}
-                className="text-2xl py-4 min-h-[64px] flex items-center"
-              >
-                {t(item.key)}
               </Link>
             ))}
           </nav>

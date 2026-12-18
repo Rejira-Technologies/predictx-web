@@ -4,17 +4,14 @@ import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  Home,
-  Trophy,
-  LayoutDashboard,
-  Vote,
   Wallet as WalletIcon,
-  Settings,
   LogOut,
   RefreshCw,
 } from "lucide-react"
 import { useWallet } from "@/hooks/use-wallet"
 import { useUIStore } from "@/hooks/use-ui-store"
+import { BOTTOM_NAV_ITEMS } from "@/lib/navigation"
+import { t } from "@/lib/i18n"
 import { formatAddress, formatXLM } from "@/lib/calculations"
 import { Button } from "@/components/ui/button"
 import {
@@ -29,14 +26,6 @@ export function MobileBottomNav() {
   const { isConnected, address, balance, network, refreshBalance, disconnect } = useWallet()
   const openWalletConnect = useUIStore((s) => s.openWalletConnect)
   const [walletDialogOpen, setWalletDialogOpen] = useState(false)
-
-  const items = [
-    { icon: Home, label: "Home", href: "/" },
-    { icon: Trophy, label: "Matches", href: "/#" },
-    { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
-    { icon: Vote, label: "Voting", href: "/voting" },
-    { icon: Settings, label: "Settings", href: "/settings" },
-  ]
 
   const handleWalletClick = () => {
     if (isConnected) {
@@ -53,13 +42,14 @@ export function MobileBottomNav() {
       className="fixed bottom-0 left-0 w-full md:hidden z-50 bg-background/95 backdrop-blur-md border-t border-primary/30 flex justify-around items-center py-2"
       style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
     >
-      {items.map((item) => {
+      {BOTTOM_NAV_ITEMS.map((item) => {
         const Icon = item.icon
-        const active = pathname === item.href 
+        const active = pathname === item.href
+        const label = t(item.key)
 
         return (
           <Link
-            key={item.label}
+            key={item.name}
             href={item.href}
             aria-current={active ? "page" : undefined}
             className="flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 group min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md py-1"
@@ -78,7 +68,7 @@ export function MobileBottomNav() {
                   : " group-hover:opacity-100 text-muted-foreground"
               }`}
             >
-              {item.label}
+              {label}
             </span>
           </Link>
         )

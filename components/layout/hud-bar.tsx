@@ -64,7 +64,7 @@ export function HudBar() {
       {/* ── Mobile HUD strip (above bottom nav) ────────────────────────── */}
       <div
         role="region"
-        className="md:hidden fixed bottom-[56px] left-0 w-full z-40 flex items-center gap-3 px-4 py-1 
+        className="md:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 w-full z-40 flex items-center gap-3 px-4 py-1 
                    bg-background/90 backdrop-blur-md border-t border-primary/20"
         aria-label="Player HUD"
       >

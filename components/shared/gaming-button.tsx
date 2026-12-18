@@ -158,7 +158,7 @@ function GamingButtonShell({
   const isDisabled = disabled || loading;
 
   const sharedClassName = cn(
-    "relative overflow-hidden font-medium tracking-wider uppercase",
+    "group relative overflow-hidden font-medium tracking-wider uppercase",
     "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
     "disabled:opacity-50 disabled:cursor-not-allowed disabled:no-glow",
     sizeClasses[size],
