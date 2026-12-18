@@ -15,12 +15,30 @@ interface PollsListProps {
 // Mirrors the PollCategory enum from lib/mock-data.ts so every category
 // that can be created is also selectable here. Adding a new PollCategory
 // variant only requires updating this map — no other file needs touching.
-const CATEGORY_CONFIG: Record<PollCategory | "all", { label: string }> = {
-  all:              { label: "All Polls" },
-  player_event:     { label: "Player Events" },
-  team_event:       { label: "Team Events" },
-  score_prediction: { label: "Score Predictions" },
-  other:            { label: "Other" },
+const CATEGORY_CONFIG: Record<
+  PollCategory | "all",
+  { label: string; emptyMessage: string }
+> = {
+  all: {
+    label: "All Polls",
+    emptyMessage: "No polls available for this fixture yet.",
+  },
+  player_event: {
+    label: "Player Events",
+    emptyMessage: "No player event polls for this fixture.",
+  },
+  team_event: {
+    label: "Team Events",
+    emptyMessage: "No team event polls for this fixture.",
+  },
+  score_prediction: {
+    label: "Score Predictions",
+    emptyMessage: "No score prediction polls for this fixture.",
+  },
+  other: {
+    label: "Other",
+    emptyMessage: "No other polls for this fixture right now.",
+  },
 }
 
 // Ordered keys — "all" first, then canonical enum values
@@ -35,9 +53,6 @@ const CATEGORY_KEYS = [
 type FilterKey = (typeof CATEGORY_KEYS)[number]
 
 // ── Hardcoded seed data (uses canonical PollCategory enum values) ──────────
-// NOTE: Prefer components/match/polls-list.tsx (Zustand store) for live
-// fixture browsing. Each seed fixture here keeps its own explicit matchId
-// rather than being stamped with the mounting page's matchId.
 const LEGACY_SEED_POLLS: ReadonlyArray<Poll> = [
   {
     id: "legacy-1",
@@ -130,6 +145,22 @@ export function PollsList({ matchId, polls }: PollsListProps) {
     return source.filter((poll) => poll.matchId === matchId)
   }, [matchId, polls])
 
+  const countsByCategory = useMemo(() => {
+    const counts: Record<FilterKey, number> = {
+      all: matchPolls.length,
+      player_event: 0,
+      team_event: 0,
+      score_prediction: 0,
+      other: 0,
+    }
+
+    for (const poll of matchPolls) {
+      counts[poll.category] += 1
+    }
+
+    return counts
+  }, [matchPolls])
+
   return (
     <div>
       <Tabs
@@ -137,14 +168,15 @@ export function PollsList({ matchId, polls }: PollsListProps) {
         onValueChange={(v) => setActiveCategory(v as FilterKey)}
         className="w-full"
       >
-        <TabsList className="bg-surface border border-border mb-6">
+        <TabsList className="bg-surface border border-border mb-6 flex-wrap h-auto">
           {CATEGORY_KEYS.map((key) => (
             <TabsTrigger
               key={key}
               value={key}
-              className="data-[state=active]:bg-primary data-[state=active]:text-background font-bold uppercase text-xs tracking-wider"
+              className="data-[state=active]:bg-primary data-[state=active]:text-background font-bold uppercase text-xs tracking-wider gap-1.5"
             >
-              {CATEGORY_CONFIG[key].label}
+              <span>{CATEGORY_CONFIG[key].label}</span>
+              <span className="opacity-75">({countsByCategory[key]})</span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -167,9 +199,23 @@ export function PollsList({ matchId, polls }: PollsListProps) {
                   <PollCard key={poll.id} poll={poll} matchId={poll.matchId} />
                 ))
               ) : (
-                <p className="text-sm text-muted-foreground py-6 text-center">
-                  No polls available for this fixture in this category.
-                </p>
+                <div
+                  role="status"
+                  className="rounded border border-dashed border-border bg-surface/60 px-6 py-10 text-center"
+                >
+                  <p className="text-sm font-medium text-foreground">
+                    {CATEGORY_CONFIG[key].emptyMessage}
+                  </p>
+                  {activeCategory !== "all" && countsByCategory.all > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveCategory("all")}
+                      className="mt-3 text-xs font-bold uppercase tracking-wider text-primary underline-offset-4 hover:underline"
+                    >
+                      View all {countsByCategory.all} polls
+                    </button>
+                  )}
+                </div>
               )}
             </TabsContent>
           )
