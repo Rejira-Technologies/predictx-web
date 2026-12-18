@@ -22,6 +22,18 @@ function shortenHash(hash: string): string {
   return `${hash.slice(0, 8)}…${hash.slice(-6)}`;
 }
 
+function sumByType(
+  items: Transaction[],
+  types: ReadonlyArray<Transaction["type"]>,
+): number {
+  return items
+    .filter((t) => types.includes(t.type))
+    .reduce((sum, t) => sum + (Number.isFinite(t.amount) ? t.amount : 0), 0);
+}
+
+const INFLOW_TYPES: ReadonlyArray<Transaction["type"]> = ["claim", "vote_reward"];
+const OUTFLOW_TYPES: ReadonlyArray<Transaction["type"]> = ["stake", "poll_creation"];
+
 const TYPE_META: Record<
   Transaction["type"],
   { label: string; icon: React.ElementType; color: string; amountPrefix: string }
@@ -80,7 +92,7 @@ function TransactionRow({ tx, index }: { tx: Transaction; index: number }) {
         {/* Left: icon + description */}
         <div className="flex items-start gap-3 min-w-0">
           <div
-            className={`mt-0.5 flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center bg-background border border-border`}
+            className="mt-0.5 flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center bg-background border border-border"
           >
             <Icon className={`h-4 w-4 ${meta.color}`} />
           </div>
@@ -172,31 +184,46 @@ function TransactionRow({ tx, index }: { tx: Transaction; index: number }) {
 // ── Summary bar ───────────────────────────────────────────────────────────────
 
 function TransactionSummary({ transactions }: { transactions: Transaction[] }) {
-  const confirmed = transactions.filter((t) => t.status === "confirmed");
-  const totalIn = confirmed
-    .filter((t) => t.type === "claim" || t.type === "vote_reward")
-    .reduce((s, t) => s + t.amount, 0);
-  const totalOut = confirmed
-    .filter((t) => t.type === "stake" || t.type === "poll_creation")
-    .reduce((s, t) => s + t.amount, 0);
+  const confirmedReal = transactions.filter(
+    (t) => t.status === "confirmed" && !t.simulated,
+  );
+  const confirmedDemo = transactions.filter(
+    (t) => t.status === "confirmed" && t.simulated,
+  );
+
+  const totalIn = sumByType(confirmedReal, INFLOW_TYPES);
+  const totalOut = sumByType(confirmedReal, OUTFLOW_TYPES);
+  const demoIn = sumByType(confirmedDemo, INFLOW_TYPES);
+  const demoOut = sumByType(confirmedDemo, OUTFLOW_TYPES);
+  const demoCount = transactions.filter((t) => t.simulated).length;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
       <div className="bg-surface border border-border clip-corner p-4">
         <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
-          Total In
+          Total In (On-Chain)
         </div>
         <div className="font-display text-2xl font-black text-success">
           +${totalIn.toFixed(2)}
         </div>
+        {confirmedDemo.length > 0 && (
+          <div className="text-xs text-muted-foreground mt-1">
+            Demo: +${demoIn.toFixed(2)}
+          </div>
+        )}
       </div>
       <div className="bg-surface border border-border clip-corner p-4">
         <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
-          Total Out
+          Total Out (On-Chain)
         </div>
         <div className="font-display text-2xl font-black text-foreground">
           −${totalOut.toFixed(2)}
         </div>
+        {confirmedDemo.length > 0 && (
+          <div className="text-xs text-muted-foreground mt-1">
+            Demo: −${demoOut.toFixed(2)}
+          </div>
+        )}
       </div>
       <div className="bg-surface border border-border clip-corner p-4">
         <div className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
@@ -205,6 +232,11 @@ function TransactionSummary({ transactions }: { transactions: Transaction[] }) {
         <div className="font-display text-2xl font-black text-primary">
           {transactions.length}
         </div>
+        {demoCount > 0 && (
+          <div className="text-xs text-muted-foreground mt-1">
+            {demoCount} demo {demoCount === 1 ? "entry" : "entries"} excluded from totals
+          </div>
+        )}
       </div>
     </div>
   );
@@ -234,7 +266,11 @@ export function TransactionHistory() {
 
       <ul className="space-y-3" aria-label="Transaction history">
         {orderedTransactions.map((tx, i) => (
-          <TransactionRow key={tx.hash} tx={tx} index={i} />
+          <TransactionRow
+            key={tx.hash || `${tx.type}-${tx.timestamp}-${i}`}
+            tx={tx}
+            index={i}
+          />
         ))}
       </ul>
     </div>
