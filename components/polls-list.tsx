@@ -1,12 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { PollCard } from "./poll-card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
-import type { PollCategory } from "@/lib/mock-data"
+import type { Poll, PollCategory } from "@/lib/mock-data"
 
 interface PollsListProps {
   matchId: string
+  /** Optional fixture-scoped polls; falls back to legacy seed fixtures only when explicitly matched. */
+  polls?: ReadonlyArray<Poll>
 }
 
 // ── Category config ────────────────────────────────────────────────────────
@@ -33,98 +35,100 @@ const CATEGORY_KEYS = [
 type FilterKey = (typeof CATEGORY_KEYS)[number]
 
 // ── Hardcoded seed data (uses canonical PollCategory enum values) ──────────
-// NOTE: This legacy component uses local data. The match-detail page
-// (components/match/polls-list.tsx) reads from the zustand store and is the
-// primary browsing surface. This component exists for the root match page.
-const pollsData = [
+// NOTE: Prefer components/match/polls-list.tsx (Zustand store) for live
+// fixture browsing. Each seed fixture here keeps its own explicit matchId
+// rather than being stamped with the mounting page's matchId.
+const LEGACY_SEED_POLLS: ReadonlyArray<Poll> = [
   {
     id: "legacy-1",
-    matchId: "",
-    category: "player_event" as PollCategory,
+    matchId: "match-palmer-fixture",
+    category: "player_event",
     question: "Will Palmer score a goal?",
     yesPool: 7000,
     noPool: 3000,
     participants: 67,
     stakeCount: 0,
-    stakers: [] as string[],
-    status: "active" as const,
+    stakers: [],
+    status: "active",
     timeLeft: "2h 34m",
-    lockTime: "kickoff" as const,
+    lockTime: "kickoff",
     recentActivity: "",
     createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "legacy-2",
-    matchId: "",
-    category: "player_event" as PollCategory,
+    matchId: "match-rashford-fixture",
+    category: "player_event",
     question: "Will Rashford be subbed out?",
     yesPool: 2100,
     noPool: 3200,
     participants: 38,
     stakeCount: 0,
-    stakers: [] as string[],
-    status: "active" as const,
+    stakers: [],
+    status: "active",
     timeLeft: "2h 34m",
-    lockTime: "60min" as const,
+    lockTime: "60min",
     recentActivity: "",
     createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "legacy-3",
-    matchId: "",
-    category: "team_event" as PollCategory,
+    matchId: "match-chelsea-fixture",
+    category: "team_event",
     question: "Will Chelsea win by 2+ goals?",
     yesPool: 1800,
     noPool: 2400,
     participants: 29,
     stakeCount: 0,
-    stakers: [] as string[],
-    status: "active" as const,
+    stakers: [],
+    status: "active",
     timeLeft: "2h 34m",
-    lockTime: "kickoff" as const,
+    lockTime: "kickoff",
     recentActivity: "",
     createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "legacy-4",
-    matchId: "",
-    category: "score_prediction" as PollCategory,
+    matchId: "match-goals-fixture",
+    category: "score_prediction",
     question: "Will there be 3+ goals total?",
     yesPool: 4200,
     noPool: 1900,
     participants: 52,
     stakeCount: 0,
-    stakers: [] as string[],
-    status: "active" as const,
+    stakers: [],
+    status: "active",
     timeLeft: "2h 34m",
-    lockTime: "kickoff" as const,
+    lockTime: "kickoff",
     recentActivity: "",
     createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "legacy-5",
-    matchId: "",
-    category: "player_event" as PollCategory,
+    matchId: "match-fernandes-fixture",
+    category: "player_event",
     question: "Will Bruno Fernandes get a yellow card?",
     yesPool: 1500,
     noPool: 1700,
     participants: 24,
     stakeCount: 0,
-    stakers: [] as string[],
-    status: "active" as const,
+    stakers: [],
+    status: "active",
     timeLeft: "2h 34m",
-    lockTime: "halftime" as const,
+    lockTime: "halftime",
     recentActivity: "",
     createdAt: "2026-01-01T00:00:00.000Z",
   },
 ]
 
 // ── Component ──────────────────────────────────────────────────────────────
-export function PollsList({ matchId }: PollsListProps) {
+export function PollsList({ matchId, polls }: PollsListProps) {
   const [activeCategory, setActiveCategory] = useState<FilterKey>("all")
 
-  // Assign the matchId prop to each poll so PollCard has the correct route
-  const polls = pollsData.map((p) => ({ ...p, matchId }))
+  const matchPolls = useMemo(() => {
+    const source = polls ?? LEGACY_SEED_POLLS
+    return source.filter((poll) => poll.matchId === matchId)
+  }, [matchId, polls])
 
   return (
     <div>
@@ -147,7 +151,9 @@ export function PollsList({ matchId }: PollsListProps) {
 
         {CATEGORY_KEYS.map((key) => {
           const categoryPolls =
-            key === "all" ? polls : polls.filter((poll) => poll.category === key)
+            key === "all"
+              ? matchPolls
+              : matchPolls.filter((poll) => poll.category === key)
 
           return (
             <TabsContent
@@ -156,9 +162,15 @@ export function PollsList({ matchId }: PollsListProps) {
               forceMount
               className="space-y-4"
             >
-              {categoryPolls.map((poll) => (
-                <PollCard key={poll.id} poll={poll} matchId={matchId} />
-              ))}
+              {categoryPolls.length > 0 ? (
+                categoryPolls.map((poll) => (
+                  <PollCard key={poll.id} poll={poll} matchId={poll.matchId} />
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground py-6 text-center">
+                  No polls available for this fixture in this category.
+                </p>
+              )}
             </TabsContent>
           )
         })}
