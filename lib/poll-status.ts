@@ -27,23 +27,27 @@ export interface PollCounts {
   total: number;
   active: number;
   awaitingResolution: number;
+  resolved: number;
 }
 
 /**
  * Split polls into the states the match cards need.
- * Locked and resolved polls are deliberately counted in neither bucket:
- * they accept no new stakes and have no pending outcome.
+ * Locked polls are deliberately counted in neither active nor awaitingResolution:
+ * they accept no new stakes but have no outcome yet. Resolved polls get their
+ * own bucket so callers can tell "all settled" apart from "still pending".
  */
 export function countPollsByStatus(polls: Poll[]): PollCounts {
   const counts: PollCounts = {
     total: polls.length,
     active: 0,
     awaitingResolution: 0,
+    resolved: 0,
   };
 
   for (const poll of polls) {
     if (isPollActive(poll)) counts.active += 1;
     else if (isAwaitingResolution(poll)) counts.awaitingResolution += 1;
+    else if (poll.status === "resolved") counts.resolved += 1;
   }
 
   return counts;
