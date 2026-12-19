@@ -201,7 +201,6 @@ function WalletConfirmPopup({
 function ProcessingOverlay() {
   const shouldReduceMotion = useReducedMotion();
   return (
-return (
     <motion.div
       role="alert"
       aria-live="polite"
@@ -283,10 +282,18 @@ function SuccessOverlay({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Explorer base for the wallet's *active* network — a hardcoded testnet
   // path makes successful mainnet transactions unverifiable.
   const { network } = useWallet();
   const activeExplorerUrl = STELLAR_NETWORKS[network]?.explorerUrl || "";
+
+  // Clear the pending "copied" reset if the overlay unmounts first.
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const copyHash = async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard) {
@@ -296,7 +303,8 @@ function SuccessOverlay({
     try {
       await navigator.clipboard.writeText(receipt.hash);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Failed to copy transaction hash");
     }
@@ -528,15 +536,17 @@ export function StakeModal({
   const balanceUSD = balance * XLM_USD_RATE;
 
   /**
-   * Maximum allowed stake in USD.
+   * Maximum stake allowed by the multiplier rule, in USD.
    *
    * Derived from the user's available balance and MAX_STAKE_MULTIPLIER (1×).
    * A multiplier of 1 means users may stake at most 100 % of their balance
-   * in a single transaction, clamped to the actual balance so it cannot
-   * exceed what they hold. Adjust MAX_STAKE_MULTIPLIER in lib/constants.ts
-   * if the product ever introduces credit / margin features.
+   * in a single transaction. The balance itself is enforced separately by the
+   * "Insufficient balance" validation, so this value is not clamped to it —
+   * clamping made the multiplier message unreachable. Adjust
+   * MAX_STAKE_MULTIPLIER in lib/constants.ts if the product ever introduces
+   * credit / margin features.
    */
-  const maxStakeUSD = Math.min(balanceUSD * MAX_STAKE_MULTIPLIER, balanceUSD);
+  const maxStakeUSD = balanceUSD * MAX_STAKE_MULTIPLIER;
 
   const winnings = useMemo(
     () =>
@@ -559,20 +569,24 @@ export function StakeModal({
     [previewYes, previewNo],
   );
 
+  // Strict majority only: at an even split neither side is the "safe" side,
+  // so the risk badge falls through to the neutral "Even Odds" label.
+  const isEvenSplit = poolPct.yes === 50 && poolPct.no === 50;
   const isOnMajoritySide =
-    (side === "yes" && poolPct.yes >= 50) ||
-    (side === "no" && poolPct.no >= 50);
+    !isEvenSplit &&
+    ((side === "yes" && poolPct.yes > 50) ||
+      (side === "no" && poolPct.no > 50));
 
   /**
    * The match this poll belongs to, resolved from `matchId`.
    *
    * The modal receives `matchId` and `matchName` as plain strings rather than
-   * the match object, so the kickoff needed for a clock-based lock check has to
-   * be looked up. Read imperatively rather than through a hook subscription:
-   * the match's kickoff never changes at runtime, and subscribing would
-   * re-render the whole modal on every unrelated mock-data write.
+   * the match object, so the kickoff needed for a clock-based lock check has
+   * to be looked up. Subscribed through a selector like every other consumer
+   * so a match update (e.g. a corrected kickoff) re-renders the modal and its
+   * countdown instead of leaving it pinned to a stale snapshot.
    */
-  const match = useMockData.getState().getMatch(matchId);
+  const match = useMockData((s) => s.matches.find((m) => m.id === matchId));
 
   /**
    * Lock state, shared with `PollCard` via `computePollLocked`.
@@ -600,18 +614,39 @@ export function StakeModal({
     return () => clearInterval(id);
   }, [open]);
 
+  /**
+   * Lock body scroll while the drawer is open — overscroll-contain only stops
+   * scroll chaining inside the panel; without this the match page behind the
+   * drawer still scrolls on touch devices.
+   */
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   /** Live countdown target, so the modal can show how long is left. */
-  const lockTargetISO = match ? getLockTargetISO(match.kickoff, poll.lockTime, poll.lockTargetISO) : null;
-  const msRemaining = match ? msUntilLock(poll, match) : 0;
+  const lockTargetISO = poll.lockTargetISO
+    ? poll.lockTargetISO
+    : match
+      ? getLockTargetISO(match.kickoff, poll.lockTime)
+      : null;
+  const msRemaining = msUntilLock(poll, match);
 
   // ── Validation ─────────────────────────────────────────────────────────
 
   const validationError = useMemo(() => {
     if (stakeAmount <= 0) return null; // no error when empty
     if (stakeAmount < MIN_STAKE_AMOUNT) return `Minimum stake is ${formatCurrency(MIN_STAKE_AMOUNT)}`;
+    // Balance first: over-balance amounts are an insufficient-funds problem,
+    // not a multiplier problem — the multiplier message only applies when the
+    // multiplier (not the balance) is the binding constraint.
+    if (stakeAmount > balanceUSD) return "Insufficient balance";
     if (stakeAmount > maxStakeUSD)
       return `Maximum stake is ${formatCurrency(maxStakeUSD)} (${MAX_STAKE_MULTIPLIER * 100}% of balance)`;
-    if (stakeAmount > balanceUSD) return "Insufficient balance";
     return null;
   }, [stakeAmount, balanceUSD, maxStakeUSD]);
 
@@ -761,8 +796,8 @@ export function StakeModal({
 
   // ── Render ─────────────────────────────────────────────────────────────
 
-  if (!open) return null;
-
+  // No early return: AnimatePresence must stay mounted so the drawer's exit
+  // transitions (slide-out + blur) can play when `open` flips to false.
   return (
     <AnimatePresence>
       {open && (
@@ -1072,7 +1107,13 @@ export function StakeModal({
                       exit={{ opacity: 0, y: 10 }}
                     >
                       <GlowCard
-                        variant={isOnMajoritySide ? "success" : "gold"}
+                        variant={
+                          isOnMajoritySide
+                            ? "success"
+                            : isEvenSplit
+                              ? "default"
+                              : "gold"
+                        }
                         animated
                       >
                         <div className="space-y-3">
@@ -1090,12 +1131,16 @@ export function StakeModal({
                                 "text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded",
                                 isOnMajoritySide
                                   ? "bg-[var(--accent-green)]/15 text-[var(--accent-green)] border border-[var(--accent-green)]/25"
-                                  : "bg-[#ffd700]/15 text-[#ffd700] border border-[#ffd700]/25",
+                                  : isEvenSplit
+                                    ? "bg-white/10 text-muted-foreground border border-white/15"
+                                    : "bg-[#ffd700]/15 text-[#ffd700] border border-[#ffd700]/25",
                               )}
                             >
-                              {isOnMajoritySide
-                                ? "Lower Risk"
-                                : "Higher Reward"}
+                              {isEvenSplit
+                                ? "Even Odds"
+                                : isOnMajoritySide
+                                  ? "Lower Risk"
+                                  : "Higher Reward"}
                             </span>
                           </div>
 
