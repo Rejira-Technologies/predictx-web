@@ -36,7 +36,11 @@ function filterMatches(matches: Match[], filter: FilterType): Match[] {
     }
 
     if (filter === "today") {
-        return matches.filter((m) => isSameCalendarDay(new Date(m.kickoff), now));
+        // Completed fixtures from earlier today are not upcoming; live matches
+        // still count since they are today's action.
+        return matches.filter(
+            (m) => m.status !== "completed" && isSameCalendarDay(new Date(m.kickoff), now),
+        );
     }
 
     if (filter === "week") {
@@ -156,6 +160,15 @@ export function UpcomingMatches() {
                         })}
                     </motion.div>
                 </div>
+
+                {/* Announce the filtered result count / empty state to screen readers */}
+                <p aria-live="polite" className="sr-only">
+                    {mounted
+                        ? visibleMatches.length === 0
+                            ? `No matches found for the ${FILTER_LABELS.find((f) => f.key === activeFilter)?.label} filter`
+                            : `${visibleMatches.length} ${visibleMatches.length === 1 ? "match" : "matches"}${activeFilter === "all" ? "" : ` for the ${FILTER_LABELS.find((f) => f.key === activeFilter)?.label} filter`}`
+                        : ""}
+                </p>
 
                 {/* Matches Grid, Skeleton, or Empty State */}
                 {!mounted ? (
