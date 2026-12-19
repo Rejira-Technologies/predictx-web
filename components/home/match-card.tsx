@@ -20,8 +20,10 @@ interface MatchCardProps {
     match: Match;
     /** Polls that are still accepting stakes. */
     activePollsCount: number;
-    /** Polls that are closed and waiting on an outcome. */
-    awaitingResolutionCount: number;
+    /** Polls that have a final outcome. */
+    resolvedPollsCount: number;
+    /** All polls attached to the match, resolved or not. */
+    totalPollsCount: number;
     totalPool: number;
     index: number;
 }
@@ -29,7 +31,8 @@ interface MatchCardProps {
 export function MatchCard({
     match,
     activePollsCount,
-    awaitingResolutionCount,
+    resolvedPollsCount,
+    totalPollsCount,
     totalPool,
     index,
 }: MatchCardProps) {
@@ -55,7 +58,8 @@ export function MatchCard({
     const activePollsLabel = hasActivePolls
         ? `${activePollsCount} Active Poll${activePollsCount === 1 ? "" : "s"}`
         : "Staking Closed";
-    const awaitingResolutionLabel = `${awaitingResolutionCount} poll${awaitingResolutionCount === 1 ? "" : "s"} awaiting resolution`;
+    const unresolvedPollsCount = totalPollsCount - resolvedPollsCount;
+    const unresolvedPollsLabel = `${unresolvedPollsCount} poll${unresolvedPollsCount === 1 ? "" : "s"} awaiting resolution`;
 
     // Formatter for "Sat, Feb 21 • 15:00 GMT"
     const formattedDate = new Intl.DateTimeFormat("en-US", {
@@ -176,9 +180,11 @@ export function MatchCard({
                         </div>
                     ) : isCompleted ? (
                         <div className="col-span-2 mb-2 text-center text-amber-500 text-sm font-bold tracking-wide">
-                            {awaitingResolutionCount > 0
-                                ? awaitingResolutionLabel
-                                : "All polls resolved"}
+                            {totalPollsCount > 0 && resolvedPollsCount === totalPollsCount
+                                ? "All polls resolved"
+                                : unresolvedPollsCount > 0
+                                    ? unresolvedPollsLabel
+                                    : "No polls"}
                         </div>
                     ) : null}
 

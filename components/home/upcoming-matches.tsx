@@ -195,7 +195,7 @@ export function UpcomingMatches() {
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                         {visibleMatches.map((match, index) => {
                             const matchPolls = polls.filter((p) => p.matchId === match.id);
-                            const { active, awaitingResolution } = countPollsByStatus(matchPolls);
+                            const { active, resolved, total } = countPollsByStatus(matchPolls);
                             const totalPool = matchPolls.reduce((acc, p) => acc + p.yesPool + p.noPool, 0);
 
                             return (
@@ -203,7 +203,8 @@ export function UpcomingMatches() {
                                     key={match.id}
                                     match={match}
                                     activePollsCount={active}
-                                    awaitingResolutionCount={awaitingResolution}
+                                    resolvedPollsCount={resolved}
+                                    totalPollsCount={total}
                                     totalPool={totalPool}
                                     index={index}
                                 />
