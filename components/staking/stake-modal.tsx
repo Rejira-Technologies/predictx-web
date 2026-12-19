@@ -171,7 +171,11 @@ function WalletConfirmPopup({
                   Network Fee
                 </span>
                 <span className="text-foreground">
-                  ~{STELLAR_BASE_FEE} stroops (0.00001 XLM)
+                  ~{STELLAR_BASE_FEE} stroops (
+                  {(STELLAR_BASE_FEE / 1e7).toLocaleString("en-US", {
+                    maximumFractionDigits: 7,
+                  })}{" "}
+                  XLM)
                 </span>
               </div>
             </div>
@@ -383,6 +387,16 @@ function SuccessOverlay({
         </h3>
 
         <div className="space-y-2 text-sm text-left font-mono">
+          <div className="flex justify-between">
+            <span className="text-[var(--muted-foreground)]">Amount</span>
+            <span className="text-foreground">
+              {formatCurrency(stakeAmount)}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-[var(--muted-foreground)]">Side</span>
+            <span className="text-foreground uppercase">{side}</span>
+          </div>
           <div className="flex justify-between">
             <span className="text-[var(--muted-foreground)]">Tx Hash</span>
             <button
@@ -661,6 +675,9 @@ export function StakeModal({
     if (!open) return;
 
     const handler = (e: KeyboardEvent) => {
+      // Let the wallet-connect dialog consume Escape itself — closing the
+      // drawer underneath it would discard the in-progress stake.
+      if (showWalletModal) return;
       if (e.key === "Escape") {
         if (txStep === "confirm") {
           setTxStep("idle");
@@ -672,7 +689,7 @@ export function StakeModal({
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, txStep, onClose]);
+  }, [open, txStep, onClose, showWalletModal]);
 
   // ── Transaction flow ───────────────────────────────────────────────────
 
@@ -1304,14 +1321,27 @@ export function StakeModal({
               {/* ─── Section 7: Sticky Confirm ─── */}
               <div className="sticky bottom-0 p-6 md:p-8 pt-4 bg-gradient-to-t from-[#0e1230] via-[#0e1230]/95 to-transparent">
                 {isPollLocked ? (
-                  <GamingButton
-                    variant="ghost"
-                    size="lg"
-                    disabled
-                    className="w-full"
-                  >
-                    Poll Locked
-                  </GamingButton>
+                  <div className="space-y-2">
+                    {/* Announce the mid-entry lock so the disabled CTA doesn't
+                        look like a dead button; keep the entered amount visible
+                        in the message since it can no longer be submitted. */}
+                    <p
+                      role="status"
+                      className="text-xs text-center text-[var(--muted-foreground)]"
+                    >
+                      Staking closed for this poll
+                      {stakeAmount > 0 &&
+                        ` — your ${formatCurrency(stakeAmount)} ${side.toUpperCase()} stake was not submitted`}
+                    </p>
+                    <GamingButton
+                      variant="ghost"
+                      size="lg"
+                      disabled
+                      className="w-full"
+                    >
+                      Poll Locked
+                    </GamingButton>
+                  </div>
                 ) : !isConnected ? (
                   <>
                     <GamingButton
