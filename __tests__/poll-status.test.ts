@@ -62,6 +62,7 @@ describe("countPollsByStatus", () => {
       total: 0,
       active: 0,
       awaitingResolution: 0,
+      resolved: 0,
     });
   });
 
@@ -122,6 +123,7 @@ describe("countPollsByStatus", () => {
     expect(counts.total).toBe(4);
     expect(counts.active).toBe(1);
     expect(counts.awaitingResolution).toBe(1);
+    expect(counts.resolved).toBe(2);
   });
 
   it("keeps the two buckets disjoint", () => {

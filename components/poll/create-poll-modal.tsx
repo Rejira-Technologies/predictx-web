@@ -55,6 +55,10 @@ interface FormState {
 
 const STEPS = ["Match", "Category", "Question", "Lock Time"] as const;
 
+/** Counter switches to a warning colour during the last 10% of the length budget. */
+const QUESTION_WARN_AT =
+    POLL_QUESTION_MAX_LENGTH - Math.ceil(POLL_QUESTION_MAX_LENGTH / 10);
+
 const CATEGORY_OPTIONS: Array<{
     value: PollCategory;
     label: string;
@@ -429,7 +433,13 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
     // ── Render ────────────────────────────────────────────────────────────────
 
     const charCount = questionLength(form.question);
-    const charColor = charCount > 100 ? "text-[#ff006e]" : charCount >= POLL_QUESTION_MIN_LENGTH ? "text-primary" : "text-muted-foreground";
+    const charColor = charCount > POLL_QUESTION_MAX_LENGTH
+        ? "text-[#ff006e]"
+        : charCount >= QUESTION_WARN_AT
+            ? "text-amber-400"
+            : charCount >= POLL_QUESTION_MIN_LENGTH
+                ? "text-primary"
+                : "text-muted-foreground";
     const lockDisplay = selectedMatch ? getLockDisplay(form.lockTime, form.customLockTime, selectedMatch.kickoff) : "—";
     const showLivePreview = step >= 3;
 
@@ -630,8 +640,9 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                                         "poll-question-help",
                                                         "poll-question-count",
                                                         charCount > 0 && charCount < POLL_QUESTION_MIN_LENGTH ? "poll-question-min-error" : null,
+                                                        charCount > POLL_QUESTION_MAX_LENGTH ? "poll-question-max-error" : null,
                                                     ].filter(Boolean).join(" ")}
-                                                    aria-invalid={charCount > 0 && charCount < POLL_QUESTION_MIN_LENGTH ? true : undefined}
+                                                    aria-invalid={charCount > POLL_QUESTION_MAX_LENGTH || (charCount > 0 && charCount < POLL_QUESTION_MIN_LENGTH) ? true : undefined}
                                                     value={form.question}
                                                     onChange={(e) => updateForm({ question: truncateQuestion(e.target.value) })}
                                                     placeholder="e.g., Will Palmer score a goal?"
@@ -653,6 +664,12 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             {charCount < POLL_QUESTION_MIN_LENGTH && charCount > 0 && (
                                                 <p id="poll-question-min-error" className="text-xs text-[#ff006e] flex items-center gap-1">
                                                     <AlertCircle className="h-3 w-3" aria-hidden="true" /> Minimum {POLL_QUESTION_MIN_LENGTH} characters
+                                                </p>
+                                            )}
+
+                                            {charCount > POLL_QUESTION_MAX_LENGTH && (
+                                                <p id="poll-question-max-error" className="text-xs text-[#ff006e] flex items-center gap-1">
+                                                    <AlertCircle className="h-3 w-3" aria-hidden="true" /> Maximum {POLL_QUESTION_MAX_LENGTH} characters — shorten your question to continue
                                                 </p>
                                             )}
 
