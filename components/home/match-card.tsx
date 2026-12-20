@@ -214,7 +214,7 @@ export function MatchCard({
                         </span>
                     </div>
                     <div className="font-mono font-bold text-gold text-glow-gold">
-                        ${totalPool.toLocaleString()}
+                        ${totalPool.toLocaleString("en-US")}
                     </div>
                 </div>
                 </GlowCard>
