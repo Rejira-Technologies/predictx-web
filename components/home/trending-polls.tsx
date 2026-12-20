@@ -46,6 +46,24 @@ export function TrendingPolls() {
     [polls],
   )
 
+  // Resolve matches up front so a poll whose match is missing (seed or
+  // persisted-data drift) is dropped loudly instead of leaving a silent hole
+  // in the grid — and `isHottest` always lands on a rendered card.
+  const trendingCards = useMemo(
+    () =>
+      trendingPolls.flatMap((poll) => {
+        const match = getMatch(poll.matchId)
+        if (!match) {
+          console.warn(
+            `TrendingPolls: skipping poll ${poll.id} — no match found for matchId ${poll.matchId}`,
+          )
+          return []
+        }
+        return [{ poll, match }]
+      }),
+    [trendingPolls, getMatch],
+  )
+
   return (
     <section className="bg-background py-16">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
@@ -89,20 +107,15 @@ export function TrendingPolls() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {trendingPolls.map((poll, index) => {
-              const match = getMatch(poll.matchId)
-              if (!match) return null
-
-              return (
-                <PollCard
-                  key={poll.id}
-                  poll={poll}
-                  match={match}
-                  isHottest={index === 0}
-                  animationDelay={index * 100}
-                />
-              )
-            })}
+            {trendingCards.map(({ poll, match }, index) => (
+              <PollCard
+                key={poll.id}
+                poll={poll}
+                match={match}
+                isHottest={index === 0}
+                animationDelay={index * 100}
+              />
+            ))}
           </div>
         )}
       </div>
