@@ -304,6 +304,8 @@ export function PollsList({ polls, match }: PollsListProps) {
                   <CardErrorBoundary componentName={`PollCard(${poll.id})`}>
                     <PollCard
                       poll={poll}
+                      match={match}
+                      variant="detailed"
                       matchId={match.id}
                       matchName={matchName}
                     />

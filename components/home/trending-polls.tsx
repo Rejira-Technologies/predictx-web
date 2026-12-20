@@ -4,7 +4,11 @@ import { useMemo, useState, useEffect } from "react"
 import { Flame } from "lucide-react"
 import { PollCard } from "@/components/match/poll-card"
 import { PollCardSkeleton } from "@/components/ui/skeleton-card"
+import { GamingButton } from "@/components/shared/gaming-button"
 import { useMockData } from "@/hooks/use-mock-data"
+
+/** Number of trending polls shown; also drives the skeleton placeholder count. */
+const TRENDING_POLL_LIMIT = 6
 
 /**
  * TrendingPolls
@@ -38,8 +42,26 @@ export function TrendingPolls() {
           // Stable tie-break by id so ordering is deterministic for equal pools.
           return poolDiff !== 0 ? poolDiff : a.id.localeCompare(b.id)
         })
-        .slice(0, 6),
+        .slice(0, TRENDING_POLL_LIMIT),
     [polls],
+  )
+
+  // Resolve matches up front so a poll whose match is missing (seed or
+  // persisted-data drift) is dropped loudly instead of leaving a silent hole
+  // in the grid — and `isHottest` always lands on a rendered card.
+  const trendingCards = useMemo(
+    () =>
+      trendingPolls.flatMap((poll) => {
+        const match = getMatch(poll.matchId)
+        if (!match) {
+          console.warn(
+            `TrendingPolls: skipping poll ${poll.id} — no match found for matchId ${poll.matchId}`,
+          )
+          return []
+        }
+        return [{ poll, match }]
+      }),
+    [trendingPolls, getMatch],
   )
 
   return (
@@ -70,26 +92,30 @@ export function TrendingPolls() {
         {/* Poll cards grid */}
         {!mounted ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {Array.from({ length: 4 }).map((_, i) => (
+            {Array.from({ length: TRENDING_POLL_LIMIT }).map((_, i) => (
               <PollCardSkeleton key={i} />
             ))}
           </div>
+        ) : trendingPolls.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center rounded-lg border border-border bg-surface/50">
+            <p className="text-muted-foreground text-sm uppercase tracking-widest mb-6">
+              No predictions are open right now
+            </p>
+            <GamingButton variant="primary" href="#matches">
+              Browse matches
+            </GamingButton>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {trendingPolls.map((poll, index) => {
-              const match = getMatch(poll.matchId)
-              if (!match) return null
-
-              return (
-                <PollCard
-                  key={poll.id}
-                  poll={poll}
-                  match={match}
-                  isHottest={index === 0}
-                  animationDelay={index * 100}
-                />
-              )
-            })}
+            {trendingCards.map(({ poll, match }, index) => (
+              <PollCard
+                key={poll.id}
+                poll={poll}
+                match={match}
+                isHottest={index === 0}
+                animationDelay={index * 100}
+              />
+            ))}
           </div>
         )}
       </div>

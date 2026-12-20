@@ -117,6 +117,7 @@ function SectionHeader({ animate }: { animate: boolean }) {
   return (
     <div className="text-center mb-12 space-y-3">
       <motion.h2
+        id="platform-stats-heading"
         className="font-display text-3xl md:text-4xl font-black uppercase tracking-wider text-foreground text-glow-cyan"
         initial={{ opacity: 0, y: yOffset }}
         animate={animate ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}

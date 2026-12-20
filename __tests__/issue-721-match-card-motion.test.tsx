@@ -41,7 +41,8 @@ describe("MatchCard motionProps (#721)", () => {
       <MatchCard
         match={sampleMatch as any}
         activePollsCount={2}
-        awaitingResolutionCount={0}
+        resolvedPollsCount={0}
+        totalPollsCount={2}
         totalPool={1000}
         index={1}
       />
@@ -58,7 +59,8 @@ describe("MatchCard motionProps (#721)", () => {
       <MatchCard
         match={sampleMatch as any}
         activePollsCount={2}
-        awaitingResolutionCount={0}
+        resolvedPollsCount={0}
+        totalPollsCount={2}
         totalPool={1000}
         index={1}
       />

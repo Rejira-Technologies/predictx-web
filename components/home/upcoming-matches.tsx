@@ -36,7 +36,11 @@ function filterMatches(matches: Match[], filter: FilterType): Match[] {
     }
 
     if (filter === "today") {
-        return matches.filter((m) => isSameCalendarDay(new Date(m.kickoff), now));
+        // Completed fixtures from earlier today are not upcoming; live matches
+        // still count since they are today's action.
+        return matches.filter(
+            (m) => m.status !== "completed" && isSameCalendarDay(new Date(m.kickoff), now),
+        );
     }
 
     if (filter === "week") {
@@ -157,6 +161,15 @@ export function UpcomingMatches() {
                     </motion.div>
                 </div>
 
+                {/* Announce the filtered result count / empty state to screen readers */}
+                <p aria-live="polite" className="sr-only">
+                    {mounted
+                        ? visibleMatches.length === 0
+                            ? `No matches found for the ${FILTER_LABELS.find((f) => f.key === activeFilter)?.label} filter`
+                            : `${visibleMatches.length} ${visibleMatches.length === 1 ? "match" : "matches"}${activeFilter === "all" ? "" : ` for the ${FILTER_LABELS.find((f) => f.key === activeFilter)?.label} filter`}`
+                        : ""}
+                </p>
+
                 {/* Matches Grid, Skeleton, or Empty State */}
                 {!mounted ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -195,7 +208,7 @@ export function UpcomingMatches() {
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                         {visibleMatches.map((match, index) => {
                             const matchPolls = polls.filter((p) => p.matchId === match.id);
-                            const { active, awaitingResolution } = countPollsByStatus(matchPolls);
+                            const { active, resolved, total } = countPollsByStatus(matchPolls);
                             const totalPool = matchPolls.reduce((acc, p) => acc + p.yesPool + p.noPool, 0);
 
                             return (
@@ -203,7 +216,8 @@ export function UpcomingMatches() {
                                     key={match.id}
                                     match={match}
                                     activePollsCount={active}
-                                    awaitingResolutionCount={awaitingResolution}
+                                    resolvedPollsCount={resolved}
+                                    totalPollsCount={total}
                                     totalPool={totalPool}
                                     index={index}
                                 />
