@@ -321,8 +321,15 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
         return false;
     }, [step, form]);
 
-    const nextStep = () => { if (canGoNext()) setStep((s) => s + 1 as 1 | 2 | 3 | 4); };
-    const prevStep = () => setStep((s) => Math.max(1, s - 1) as 1 | 2 | 3 | 4);
+    const nextStep = () => {
+        if (!canGoNext()) return;
+        setShowPreview(false);
+        setStep((s) => s + 1 as 1 | 2 | 3 | 4);
+    };
+    const prevStep = () => {
+        setShowPreview(false);
+        setStep((s) => Math.max(1, s - 1) as 1 | 2 | 3 | 4);
+    };
 
     const updateForm = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -417,6 +424,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
         setSubmitting(false);
         setSubmitError("");
         setSuccess(false);
+        setShowPreview(false);
         onClose();
     };
 
@@ -687,6 +695,9 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             <div className="lg:hidden">
                                                 <button
                                                     onClick={() => setShowPreview((v) => !v)}
+                                                    aria-expanded={showPreview}
+                                                    aria-controls="poll-preview-step3"
+                                                    aria-label="Toggle question preview"
                                                     className="text-xs text-primary underline underline-offset-2"
                                                 >
                                                     {showPreview ? "Hide" : "Show"} preview
@@ -694,6 +705,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                                 <AnimatePresence>
                                                     {showPreview && (
                                                         <motion.div
+                                                            id="poll-preview-step3"
                                                             initial={{ opacity: 0, height: 0 }}
                                                             animate={{ opacity: 1, height: "auto" }}
                                                             exit={{ opacity: 0, height: 0 }}
@@ -819,6 +831,9 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             <div className="lg:hidden">
                                                 <button
                                                     onClick={() => setShowPreview((v) => !v)}
+                                                    aria-expanded={showPreview}
+                                                    aria-controls="poll-preview-step4"
+                                                    aria-label="Toggle lock time preview"
                                                     className="text-xs text-primary underline underline-offset-2"
                                                 >
                                                     {showPreview ? "Hide" : "Show"} preview
@@ -826,6 +841,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                                 <AnimatePresence>
                                                     {showPreview && (
                                                         <motion.div
+                                                            id="poll-preview-step4"
                                                             initial={{ opacity: 0, height: 0 }}
                                                             animate={{ opacity: 1, height: "auto" }}
                                                             exit={{ opacity: 0, height: 0 }}

@@ -23,7 +23,7 @@ import { PollCardSkeleton } from "@/components/ui/skeleton-card"
 import { GamingTabs, GlowCard, GamingButton } from "@/components/shared"
 import { CardErrorBoundary } from "@/components/shared/card-error-boundary"
 import type { Poll, Match, PollCategory } from "@/lib/mock-data"
-import { getLockTimestamp, getLockTargetISO } from "@/lib/calculations"
+import { getLockTimestamp, getLockTargetISO, isPollLocked } from "@/lib/calculations"
 
 /* ── Sort types ──────────────────────────────────────────────────────────── */
 
@@ -82,12 +82,16 @@ function PollStatusBadge({ status, outcome }: { status: Poll["status"]; outcome?
     },
     resolved: {
       icon: CheckCircle2,
-      label: outcome === "yes" ? "YES WON" : "NO WON",
+      label:
+        outcome === "yes" ? "YES WON" : outcome === "no" ? "NO WON" : "Resolved",
       className:
         outcome === "yes"
           ? "text-success bg-success/10 border-success/30"
-          : "text-accent bg-accent/10 border-accent/30",
-      dotClass: outcome === "yes" ? "bg-success" : "bg-accent",
+          : outcome === "no"
+            ? "text-accent bg-accent/10 border-accent/30"
+            : "text-muted-foreground bg-muted-foreground/10 border-border",
+      dotClass:
+        outcome === "yes" ? "bg-success" : outcome === "no" ? "bg-accent" : "bg-muted-foreground",
     },
   }[status]
 
@@ -175,7 +179,8 @@ export function PollsList({ polls, match }: PollsListProps) {
     return filtered
   }, [polls, activeCategory, sortBy, match.kickoff])
 
-  const allLocked = polls.length > 0 && polls.every((p) => p.status !== "active")
+  const allLocked =
+    polls.length > 0 && polls.every((p) => isPollLocked(p, match))
 
   return (
     <div className="space-y-6">
