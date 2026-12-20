@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
+import { useState, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   LayoutGrid,
@@ -19,11 +19,11 @@ import {
   AlertCircle,
 } from "lucide-react"
 import { PollCard } from "@/components/poll-card"
-import { PollCardSkeleton } from "@/components/ui/skeleton-card"
 import { GamingTabs, GlowCard, GamingButton } from "@/components/shared"
 import { CardErrorBoundary } from "@/components/shared/card-error-boundary"
-import type { Poll, Match, PollCategory } from "@/lib/mock-data"
-import { getLockTimestamp, getLockTargetISO, isPollLocked } from "@/lib/calculations"
+import { CreatePollModal } from "@/components/poll"
+import type { Poll, Match } from "@/lib/mock-data"
+import { getLockTargetISO, isPollLocked } from "@/lib/calculations"
 
 /* ── Sort types ──────────────────────────────────────────────────────────── */
 
@@ -117,14 +117,10 @@ interface PollsListProps {
 /* ── Component ──────────────────────────────────────────────────────────── */
 
 export function PollsList({ polls, match }: PollsListProps) {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
   const [activeCategory, setActiveCategory] = useState<string>("all")
   const [sortBy, setSortBy] = useState<SortOption>("highest-pool")
   const [sortOpen, setSortOpen] = useState(false)
+  const [createPollOpen, setCreatePollOpen] = useState(false)
 
   const matchName = `${match.homeTeam} vs ${match.awayTeam}`
 
@@ -164,13 +160,20 @@ export function PollsList({ polls, match }: PollsListProps) {
       case "most-participants":
         filtered.sort((a, b) => b.participants - a.participants)
         break
-      case "closing-soon":
-        filtered.sort(
-          (a, b) =>
-            new Date(getLockTargetISO(match.kickoff, a.lockTime, a.lockTargetISO)).getTime() -
-            new Date(getLockTargetISO(match.kickoff, b.lockTime, b.lockTargetISO)).getTime(),
-        )
+      case "closing-soon": {
+        const now = Date.now()
+        const lockOf = (p: Poll) =>
+          new Date(getLockTargetISO(match.kickoff, p.lockTime, p.lockTargetISO)).getTime()
+        filtered.sort((a, b) => {
+          const aLock = lockOf(a)
+          const bLock = lockOf(b)
+          const aExpired = aLock <= now
+          const bExpired = bLock <= now
+          if (aExpired !== bExpired) return aExpired ? 1 : -1
+          return aLock - bLock
+        })
         break
+      }
       case "newest":
         filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         break
@@ -263,39 +266,39 @@ export function PollsList({ polls, match }: PollsListProps) {
         </div>
       </div>
 
-      {/* Poll cards grid or Skeleton */}
-      {!mounted ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <PollCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : (
-        <AnimatePresence mode="wait">
-          {displayedPolls.length > 0 ? (
-            <motion.div
-              key={`${activeCategory}-${sortBy}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"
-            >
-              {displayedPolls.map((poll, index) => (
+      {/* Poll cards grid */}
+      <AnimatePresence mode="wait">
+        {displayedPolls.length > 0 ? (
+          <motion.div
+            key={`${activeCategory}-${sortBy}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"
+          >
+            {displayedPolls.map((poll, index) => {
+              // poll.status never transitions when the lock time passes, so an
+              // "active" poll past its lock must not keep showing "Open".
+              const displayStatus =
+                poll.status === "active" && isPollLocked(poll, match)
+                  ? "locked"
+                  : poll.status
+              return (
                 <motion.div
                   key={poll.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1, duration: 0.3 }}
                   className={
-                    poll.status === "locked" || poll.status === "resolved"
+                    displayStatus === "locked" || poll.status === "resolved"
                       ? "opacity-80"
                       : ""
                   }
                 >
                   {/* Status badge */}
                   <div className="mb-2">
-                    <PollStatusBadge status={poll.status} outcome={poll.outcome} />
+                    <PollStatusBadge status={displayStatus} outcome={poll.outcome} />
                   </div>
 
                   <CardErrorBoundary componentName={`PollCard(${poll.id})`}>
@@ -308,39 +311,47 @@ export function PollsList({ polls, match }: PollsListProps) {
                     />
                   </CardErrorBoundary>
                 </motion.div>
-              ))}
-            </motion.div>
-          ) : (
-            /* Empty category state */
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center justify-center py-20 text-center"
-            >
-              <div className="w-16 h-16 rounded-full bg-surface border border-border flex items-center justify-center mb-4">
-                <LayoutGrid className="h-7 w-7 text-muted-foreground" />
-              </div>
-              <h3 className="font-display text-lg font-bold text-foreground mb-2">
-                No predictions in this category yet
-              </h3>
-              <p className="text-sm text-muted-foreground mb-6 max-w-sm">
-                Be the first to create a prediction in this category and start the
-                pool!
-              </p>
+              )
+            })}
+          </motion.div>
+        ) : (
+          /* Empty category state */
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex flex-col items-center justify-center py-20 text-center"
+          >
+            <div className="w-16 h-16 rounded-full bg-surface border border-border flex items-center justify-center mb-4">
+              <LayoutGrid className="h-7 w-7 text-muted-foreground" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-foreground mb-2">
+              No predictions in this category yet
+            </h3>
+            <p className="text-sm text-muted-foreground mb-6 max-w-sm">
+              Be the first to create a prediction in this category and start the
+              pool!
+            </p>
+            {match.status === "upcoming" && (
               <GamingButton
                 variant="gold"
                 size="sm"
-                onClick={() => alert("Create Poll feature coming soon!")}
+                onClick={() => setCreatePollOpen(true)}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Create the first prediction!
               </GamingButton>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <CreatePollModal
+        open={createPollOpen}
+        onClose={() => setCreatePollOpen(false)}
+        preselectedMatchId={match.id}
+      />
     </div>
   )
 }
