@@ -289,7 +289,7 @@ export function PollsList({ polls, match }: PollsListProps) {
                   key={poll.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1, duration: 0.3 }}
+                  transition={{ delay: Math.min(index, 6) * 0.05, duration: 0.3 }}
                   className={
                     displayStatus === "locked" || poll.status === "resolved"
                       ? "opacity-80"
