@@ -164,6 +164,20 @@ function generatePollId() {
     return `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * Length in Unicode code points, not UTF-16 code units. `String.length`
+ * counts an astral character (emoji, rare CJK) as two, so a five-emoji
+ * question would pass the 10-character minimum.
+ */
+function questionLength(value: string): number {
+    return Array.from(value).length;
+}
+
+/** Truncate to MAX code points without splitting a surrogate pair. */
+function truncateQuestion(value: string): string {
+    return Array.from(value).slice(0, POLL_QUESTION_MAX_LENGTH).join("");
+}
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 /** Step progress indicator */
@@ -226,7 +240,9 @@ function PollPreview({ form, matchLabel }: { form: FormState; matchLabel: string
         stakeCount: 0,
         stakers: [],
         status: "active",
-        lockTime: (form.lockTime as LockTime) || "kickoff",
+        lockTime: form.lockTime === "custom" && form.customLockTime
+            ? new Date(form.customLockTime).toISOString()
+            : (form.lockTime as LockTime) || "kickoff",
         recentActivity: "Draft poll preview",
         lockTargetISO:
             form.lockTime === "custom" && form.customLockTime
@@ -297,7 +313,10 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
     const canGoNext = useCallback(() => {
         if (step === 1) return !!form.matchId;
         if (step === 2) return !!form.category;
-        if (step === 3) return form.question.length >= POLL_QUESTION_MIN_LENGTH && form.question.length <= POLL_QUESTION_MAX_LENGTH;
+        if (step === 3) {
+            const len = questionLength(form.question);
+            return len >= POLL_QUESTION_MIN_LENGTH && len <= POLL_QUESTION_MAX_LENGTH;
+        }
         if (step === 4) return !!form.lockTime && (form.lockTime !== "custom" || !!form.customLockTime);
         return false;
     }, [step, form]);
@@ -328,11 +347,15 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
             // Compute the actual lock timestamp to persist on the poll so
             // downstream countdowns and stake gates always honour the exact
             // time the creator set — regardless of what lockTime variant is used.
+            const customLockISO =
+                form.lockTime === "custom" && form.customLockTime
+                    ? new Date(form.customLockTime).toISOString()
+                    : undefined;
             let lockTargetISO: string | undefined;
             if (resolvedMatch) {
-                if (form.lockTime === "custom" && form.customLockTime) {
+                if (customLockISO) {
                     // Use the creator's explicit datetime directly
-                    lockTargetISO = new Date(form.customLockTime).toISOString();
+                    lockTargetISO = customLockISO;
                 } else if (form.lockTime && form.lockTime !== "custom") {
                     // Derive from kickoff + standard offset
                     lockTargetISO = getLockTargetISO(resolvedMatch.kickoff, form.lockTime as LockTime);
@@ -350,7 +373,9 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                 stakeCount: 0,
                 stakers: [],
                 status: "active",
-                lockTime: (form.lockTime === "custom" ? "kickoff" : form.lockTime) as LockTime,
+                // Custom locks persist the chosen instant itself, not a preset
+                // enum — otherwise every label would read "At Kickoff".
+                lockTime: form.lockTime === "custom" ? customLockISO ?? "kickoff" : form.lockTime,
                 lockTargetISO,
                 recentActivity: "Just created",
                 createdAt: new Date().toISOString(),
@@ -399,7 +424,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
 
     // ── Render ────────────────────────────────────────────────────────────────
 
-    const charCount = form.question.length;
+    const charCount = questionLength(form.question);
     const charColor = charCount > POLL_QUESTION_MAX_LENGTH
         ? "text-[#ff006e]"
         : charCount >= QUESTION_WARN_AT
@@ -488,7 +513,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             className="space-y-4"
                                         >
                                             <div>
-                                                <h2 className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1">
+                                                <h2 tabIndex={-1} autoFocus className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1 focus:outline-none">
                                                     Select a Match
                                                 </h2>
                                                 <p className="text-muted-foreground text-sm">Choose an upcoming match for your prediction</p>
@@ -543,7 +568,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             className="space-y-4"
                                         >
                                             <div>
-                                                <h2 className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1">
+                                                <h2 tabIndex={-1} autoFocus className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1 focus:outline-none">
                                                     Choose Category
                                                 </h2>
                                                 <p className="text-muted-foreground text-sm">What type of prediction is this?</p>
@@ -593,7 +618,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             className="space-y-4"
                                         >
                                             <div>
-                                                <h2 id="poll-question-heading" className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1">
+                                                <h2 id="poll-question-heading" tabIndex={-1} autoFocus className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1 focus:outline-none">
                                                     <label htmlFor="poll-question">Write Your Question</label>
                                                 </h2>
                                                 <p id="poll-question-help" className="text-muted-foreground text-sm">Ask a clear Yes/No question about a specific match event</p>
@@ -611,7 +636,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                                     ].filter(Boolean).join(" ")}
                                                     aria-invalid={charCount > POLL_QUESTION_MAX_LENGTH || (charCount > 0 && charCount < POLL_QUESTION_MIN_LENGTH) ? true : undefined}
                                                     value={form.question}
-                                                    onChange={(e) => updateForm({ question: e.target.value })}
+                                                    onChange={(e) => updateForm({ question: truncateQuestion(e.target.value) })}
                                                     placeholder="e.g., Will Palmer score a goal?"
                                                     rows={3}
                                                     className={cn(
@@ -691,7 +716,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             className="space-y-4"
                                         >
                                             <div>
-                                                <h2 className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1">
+                                                <h2 tabIndex={-1} autoFocus className="font-display text-xl font-bold uppercase tracking-wider text-foreground mb-1 focus:outline-none">
                                                     Set Lock Time
                                                 </h2>
                                                 <p className="text-muted-foreground text-sm">When should staking close for this poll?</p>
@@ -741,8 +766,16 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                                         exit={{ opacity: 0, height: 0 }}
                                                         className="overflow-hidden"
                                                     >
+                                                        <label
+                                                            htmlFor="custom-lock-time"
+                                                            className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2"
+                                                        >
+                                                            Custom lock date &amp; time
+                                                        </label>
                                                         <input
+                                                            id="custom-lock-time"
                                                             type="datetime-local"
+                                                            aria-describedby="custom-lock-display"
                                                             value={form.customLockTime}
                                                             onChange={(e) => updateForm({ customLockTime: e.target.value })}
                                                             max={resolvedMatch ? new Date(new Date(resolvedMatch.kickoff).getTime() + 105 * 60000).toISOString().slice(0, 16) : undefined}
@@ -753,7 +786,7 @@ export function CreatePollModal({ open, onClose, preselectedMatchId }: CreatePol
                                             </AnimatePresence>
 
                                             {/* Lock time computed display */}
-                                            <div className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
+                                            <div id="custom-lock-display" className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
                                                 <Clock className="h-3 w-3 text-primary mt-0.5 flex-shrink-0" />
                                                 <span>{lockDisplay}</span>
                                             </div>
