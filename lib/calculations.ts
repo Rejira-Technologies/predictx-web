@@ -235,10 +235,10 @@ export function isPollLocked(
 	match: { kickoff: string } | undefined,
 	now: number = Date.now(),
 ): boolean {
-	if (!match) return false;
 	if (poll.status && poll.status !== "active") return true;
 
-	// Prefer an explicit lock timestamp if present
+	// Prefer an explicit lock timestamp if present — it does not depend on
+	// the match record, so it still applies when the match cannot be resolved.
 	if (poll.lockTargetISO) {
 		const t = new Date(poll.lockTargetISO).getTime();
 		if (!Number.isNaN(t)) return now >= t;
@@ -251,6 +251,10 @@ export function isPollLocked(
 		return false;
 	}
 
+	// Preset offsets are derived from kickoff, so without a match there is
+	// nothing to compare against — but the checks above still ran.
+	if (!match) return false;
+
 	const lock = getLockTimestamp(match.kickoff, poll.lockTime as LockTimeKey);
 	if (Number.isNaN(lock)) return false;
 	return now >= lock;
@@ -262,8 +266,9 @@ export function msUntilLock(
 	match: { kickoff: string } | undefined,
 	now: number = Date.now(),
 ): number {
-	if (!match) return 0;
-	const lockISO = getLockTargetISO(match.kickoff, poll.lockTime, poll.lockTargetISO);
+	// An explicit lockTargetISO (or a custom ISO stored in lockTime) still
+	// produces a countdown without a match; preset offsets degrade to NaN→0.
+	const lockISO = getLockTargetISO(match?.kickoff ?? "", poll.lockTime, poll.lockTargetISO);
 	const lock = new Date(lockISO).getTime();
 	if (Number.isNaN(lock)) return 0;
 	return Math.max(0, lock - now);

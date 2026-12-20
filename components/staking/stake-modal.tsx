@@ -286,10 +286,18 @@ function SuccessOverlay({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Explorer base for the wallet's *active* network — a hardcoded testnet
   // path makes successful mainnet transactions unverifiable.
   const { network } = useWallet();
   const activeExplorerUrl = STELLAR_NETWORKS[network]?.explorerUrl || "";
+
+  // Clear the pending "copied" reset if the overlay unmounts first.
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const copyHash = async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard) {
@@ -299,7 +307,8 @@ function SuccessOverlay({
     try {
       await navigator.clipboard.writeText(receipt.hash);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Failed to copy transaction hash");
     }
@@ -619,9 +628,27 @@ export function StakeModal({
     return () => clearInterval(id);
   }, [open]);
 
+  /**
+   * Lock body scroll while the drawer is open — overscroll-contain only stops
+   * scroll chaining inside the panel; without this the match page behind the
+   * drawer still scrolls on touch devices.
+   */
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   /** Live countdown target, so the modal can show how long is left. */
-  const lockTargetISO = match ? getLockTargetISO(match.kickoff, poll.lockTime, poll.lockTargetISO) : null;
-  const msRemaining = match ? msUntilLock(poll, match) : 0;
+  const lockTargetISO = poll.lockTargetISO
+    ? poll.lockTargetISO
+    : match
+      ? getLockTargetISO(match.kickoff, poll.lockTime)
+      : null;
+  const msRemaining = msUntilLock(poll, match);
 
   // ── Validation ─────────────────────────────────────────────────────────
 
@@ -786,8 +813,8 @@ export function StakeModal({
 
   // ── Render ─────────────────────────────────────────────────────────────
 
-  if (!open) return null;
-
+  // No early return: AnimatePresence must stay mounted so the drawer's exit
+  // transitions (slide-out + blur) can play when `open` flips to false.
   return (
     <AnimatePresence>
       {open && (
