@@ -86,7 +86,7 @@ export function Header() {
         <DialogContent
           showCloseButton={false}
           aria-describedby={undefined}
-          className="top-0 left-0 translate-x-0 translate-y-0 max-w-none sm:max-w-none w-full h-dvh rounded-none border-0 p-0 shadow-none bg-black flex flex-col items-center justify-center gap-0 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
+          className="top-0 left-0 translate-x-0 translate-y-0 max-w-none sm:max-w-none w-full h-dvh rounded-none border-0 p-0 shadow-none bg-black flex flex-col items-center justify-start gap-0 overflow-y-auto data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100"
           style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           <DialogTitle className="sr-only">Navigation menu</DialogTitle>
@@ -100,26 +100,30 @@ export function Header() {
             </Button>
           </DialogClose>
 
-          <nav aria-label="Mobile" className="flex flex-col items-center">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={pathname === item.href ? "page" : undefined}
-                className="text-2xl py-4 min-h-[64px] flex items-center gap-2"
-              >
-                {t(item.key)}
-                {item.showBadge && votingPollCount > 0 && (
-                  <span className="text-xs bg-primary text-black px-1.5 py-0.5 rounded font-bold">
-                    {votingPollCount}
-                  </span>
-                )}
-              </Link>
-            ))}
-          </nav>
+          {/* my-auto keeps the group vertically centred when it fits and lets
+              it scroll from the top when the viewport is too short. */}
+          <div className="my-auto flex w-full flex-col items-center gap-8 px-4">
+            <nav aria-label="Mobile" className="flex flex-col items-center">
+              {NAV_ITEMS.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-current={pathname === item.href ? "page" : undefined}
+                  className="text-2xl py-4 min-h-[64px] flex items-center gap-2"
+                >
+                  {t(item.key)}
+                  {item.showBadge && votingPollCount > 0 && (
+                    <span className="text-xs bg-primary text-black px-1.5 py-0.5 rounded font-bold">
+                      {votingPollCount}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </nav>
 
-          <WalletButton />
+            <WalletButton />
+          </div>
         </DialogContent>
       </Dialog>
     </>

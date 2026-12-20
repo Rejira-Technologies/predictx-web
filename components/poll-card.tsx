@@ -99,7 +99,7 @@ export function PollCard({
 }: PollCardProps) {
   const router = useRouter()
   const { isConnected } = useWallet()
-  const { openWalletConnect } = useUIStore()
+  const { openWalletConnect, walletConnectOpen } = useUIStore()
   const [showStakeModal, setShowStakeModal] = useState(false)
   const [pendingStake, setPendingStake] = useState(false)
   const [initialSide, setInitialSide] = useState<"yes" | "no">("yes")
@@ -143,6 +143,15 @@ export function PollCard({
       setShowStakeModal(true)
     }
   }, [isConnected, pendingStake])
+
+  // Disarm a pending stake when the wallet dialog closes without connecting —
+  // otherwise the flag stays armed for the card's lifetime and a later connect
+  // from anywhere in the app pops this drawer open unprompted.
+  useEffect(() => {
+    if (!walletConnectOpen && pendingStake && !isConnected) {
+      setPendingStake(false)
+    }
+  }, [walletConnectOpen, pendingStake, isConnected])
 
   const openStake = (side: "yes" | "no") => {
     if (!acceptsStakes) return
@@ -316,11 +325,19 @@ export function PollCard({
                   {isHighValue && <Zap className="mr-1.5 h-4 w-4" />}
                   Stake Now
                 </>
-              ) : (
+              ) : isLocked || timeLocked ? (
                 <>
                   <Lock className="mr-1.5 h-4 w-4" />
                   Locked
                 </>
+              ) : isVoting ? (
+                <>Awaiting Resolution</>
+              ) : isResolved && poll.outcome ? (
+                <>
+                  {poll.outcome === "yes" ? "YES WON ✓" : "NO WON ✓"}
+                </>
+              ) : (
+                <>Unavailable</>
               )}
             </Button>
           </div>
@@ -450,16 +467,16 @@ export function PollCard({
         </div>
       </div>
 
-      {showStakeModal && (
-        <StakeModal
-          poll={poll}
-          matchId={effectiveMatchId}
-          matchName={effectiveMatchName}
-          initialSide={initialSide}
-          open={showStakeModal}
-          onClose={() => setShowStakeModal(false)}
-        />
-      )}
+      {/* Keep the modal mounted so StakeModal's open→closed transition is
+          observable — its focus-restore effect needs the !open render. */}
+      <StakeModal
+        poll={poll}
+        matchId={effectiveMatchId}
+        matchName={effectiveMatchName}
+        initialSide={initialSide}
+        open={showStakeModal}
+        onClose={() => setShowStakeModal(false)}
+      />
     </>
   )
 }
