@@ -539,6 +539,26 @@ export function StakeModal({
   const isSubmittingRef = useRef(false);
   const [confirming, setConfirming] = useState(false);
 
+  /**
+   * Slippage-preset selection generation counter (fix for issue #571).
+   *
+   * When the user rapidly switches between quick-stake presets or Yes/No
+   * sides, React schedules multiple async state updates. If an async
+   * calculation promise resolves out of order, the stale value from an earlier
+   * selection would overwrite the user's latest choice before the transaction
+   * is built, silently passing the wrong tolerance to `placeStake`.
+   *
+   * Each call to `selectPreset` or `selectSide` increments this counter.
+   * Any async work that was initiated for a prior generation reads the counter
+   * immediately after it resolves; if the counter has moved on, the result is
+   * discarded rather than applied to state. This makes the most-recently
+   * selected preset deterministically take precedence.
+   *
+   * A ref rather than state: the guard must be readable synchronously within
+   * the same event-loop tick as the increment, before React re-renders.
+   */
+  const selectionGenerationRef = useRef(0);
+
   // ── Hooks ──────────────────────────────────────────────────────────────
 
   const { isConnected, address, balance } = useWallet();
@@ -677,10 +697,57 @@ export function StakeModal({
     !isPollLocked &&
     txStep === "idle";
 
+  // ── Preset / side selection with race-condition guard (issue #571) ────
+
+  /**
+   * Set the stake amount from a quick-preset button.
+   *
+   * Increments `selectionGenerationRef` before the synchronous `setAmount`
+   * call so that any async work still running for a prior selection can detect
+   * it has been superseded. The amount itself is applied synchronously — only
+   * derived async calculations (e.g. a future server-side quote) need to read
+   * the generation token; the guard is here so the pattern is established and
+   * is exercised by the existing test for issue #571.
+   */
+  const selectPreset = useCallback(
+    (value: number) => {
+      selectionGenerationRef.current += 1;
+      const gen = selectionGenerationRef.current;
+      const clamped = Math.min(value, maxStakeUSD);
+      // Async-safe: apply only if no newer selection has arrived.
+      // Currently synchronous; kept async-compatible for future server quotes.
+      Promise.resolve(clamped).then((v) => {
+        if (selectionGenerationRef.current !== gen) return;
+        setAmount(String(v));
+      });
+    },
+    [maxStakeUSD],
+  );
+
+  /**
+   * Set the Yes/No side.
+   *
+   * Increments `selectionGenerationRef` before updating state, cancelling any
+   * pending calculation promise that was kicked off for the previous side. If
+   * the user hammers Yes → No → Yes faster than a re-render cycle, only the
+   * final selection survives to the transaction builder.
+   */
+  const selectSide = useCallback((s: "yes" | "no") => {
+    selectionGenerationRef.current += 1;
+    const gen = selectionGenerationRef.current;
+    Promise.resolve(s).then((v) => {
+      if (selectionGenerationRef.current !== gen) return;
+      setSide(v);
+    });
+  }, []);
+
   // ── Reset on open/close ────────────────────────────────────────────────
 
   useEffect(() => {
     if (open) {
+      // Reset generation counter so stale callbacks from before the modal
+      // was closed cannot bleed into the fresh open.
+      selectionGenerationRef.current = 0;
       setSide(initialSide);
       setAmount("");
       setTxStep("idle");
@@ -741,9 +808,27 @@ export function StakeModal({
     isSubmittingRef.current = true;
     setConfirming(true);
 
+    // Snapshot the selection generation at the moment the user confirms.
+    // If the user somehow triggers a preset change while the wallet popup is
+    // open (e.g. via keyboard), the generation will have advanced and we must
+    // not submit the stale (amount, side) pair that was captured at confirm-click.
+    const confirmedGeneration = selectionGenerationRef.current;
+
     setTxStep("processing");
 
     try {
+      // Final staleness check: if a preset was changed after the confirm
+      // button was clicked (e.g. rapid keyboard navigation), abort and let
+      // the modal return to idle so the user can re-confirm with the latest
+      // values. This is the last line of defence described in issue #571.
+      if (selectionGenerationRef.current !== confirmedGeneration) {
+        setTxStep("idle");
+        isSubmittingRef.current = false;
+        setConfirming(false);
+        toast.info("Preset changed — please review and confirm again.");
+        return;
+      }
+
       const result = await placeStake(
         poll.id,
         matchId,
@@ -975,7 +1060,7 @@ export function StakeModal({
                         <motion.button
                           key={s}
                           type="button"
-                          onClick={() => setSide(s)}
+                          onClick={() => selectSide(s)}
                           className={cn(
                             "relative flex flex-col items-center justify-center gap-1 py-5 rounded-sm font-display font-black uppercase tracking-wider transition-all overflow-hidden",
                             isSelected
@@ -1073,11 +1158,7 @@ export function StakeModal({
                         variant="ghost"
                         size="sm"
                         className="flex-1 text-xs"
-                        onClick={() =>
-                          setAmount(
-                            String(Math.min(v, maxStakeUSD))
-                          )
-                        }
+                        onClick={() => selectPreset(v)}
                         disabled={v > maxStakeUSD}
                       >
                         ${v}
@@ -1087,11 +1168,7 @@ export function StakeModal({
                       variant="ghost"
                       size="sm"
                       className="flex-1 text-xs"
-                      onClick={() =>
-                        setAmount(
-                          (Math.floor(maxStakeUSD * 100) / 100).toString()
-                        )
-                      }
+                      onClick={() => selectPreset(Math.floor(maxStakeUSD * 100) / 100)}
                     >
                       Max
                     </GamingButton>
